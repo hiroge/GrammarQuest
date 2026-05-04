@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <title>Grammar Quest - Demo Final</title>
+    <link href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap" rel="stylesheet">
+    <style>
+        :root { --dq-white: #ffffff; }
+        body { margin: 0; padding: 0; overflow: hidden; background: #000; font-family: 'DotGothic16', sans-serif; color: var(--dq-white); }
+        #game-screen { position: relative; width: 100vw; height: 100vh; background: #000; transition: filter 0.3s; }
+        .flash-effect { animation: flash-white 0.3s ease-out; }
+        @keyframes flash-white { 0% { filter: brightness(1); } 50% { filter: brightness(5); } 100% { filter: brightness(1); } }
+        .window { background: rgba(0, 0, 0, 0.9); border: 4px solid var(--dq-white); border-radius: 10px; padding: 20px; box-sizing: border-box; }
+        #message-window { position: absolute; top: 15px; left: 15px; right: 15px; height: 35%; font-size: 1.8rem; line-height: 1.5; }
+        #monster-area { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 500px; height: 150px; background: rgba(255, 255, 255, 0.1); border: 2px solid var(--dq-white); display: flex; justify-content: center; align-items: center; font-size: 2.5rem; text-shadow: 3px 3px 0 #000; text-align: center; }
+        #command-window { position: absolute; bottom: 30px; left: 30px; width: 300px; font-size: 2.2rem; }
+        .command-list { list-style: none; padding: 0; margin: 0; }
+        .command-item { padding: 10px 45px; cursor: pointer; position: relative; }
+        .command-item:hover::before { content: "▶"; position: absolute; left: 10px; }
+        #answer-area { position: absolute; bottom: 30px; right: 30px; width: 58%; display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
+        .answer-btn { background: rgba(0,0,0,0.9); border: 3px solid var(--dq-white); color: white; padding: 20px; font-size: 1.6rem; font-family: 'DotGothic16', sans-serif; text-align: left; cursor: pointer; outline: none; }
+        .answer-btn:hover { background: var(--dq-white); color: #000; }
+        #set-selector { position: absolute; top: 10px; right: 20px; z-index: 1000; }
+        select { font-family: 'DotGothic16', sans-serif; font-size: 1.2rem; background: #000; color: #fff; border: 2px solid #fff; padding: 5px; }
+        #limit-info { color: #ffff00; font-size: 1.2rem; margin-bottom: 5px; }
+    </style>
+</head>
+<body>
+<div id="game-screen">
+    <div id="set-selector">
+        <select id="set-range" onchange="changeSet()">
+            <option value="0">SET 1 (001-010)</option>
+            <option value="100">SET 11 (101-110)</option>
+            <option value="250">SET 26 (251-260)</option>
+            <option value="490">SET 50 (491-500)</option>
+        </select>
+    </div>
+    <div id="message-window" class="window">
+        <div id="limit-info"></div>
+        <div id="q-header" style="color:#ffd700;"></div>
+        <div id="q-text"></div>
+    </div>
+    <div id="monster-area"><span id="univ-name">大学名</span></div>
+    <div id="command-window" class="window">
+        <ul class="command-list">
+            <li class="command-item" onclick="cmdAction('たたかう')">たたかう</li>
+            <li class="command-item" onclick="cmdAction('パルプンテ')">じゅもん</li>
+            <li class="command-item" onclick="cmdAction('ぼうぎょ')">ぼうぎょ</li>
+            <li class="command-item" onclick="cmdAction('どうぐ')">どうぐ</li>
+        </ul>
+    </div>
+    <div id="answer-area"></div>
+</div>
+
+<script>
+    const quizData = [
+        { id: "0001", q: "I don't like tea, so I (    ) coffee for breakfast.", opts: ["was generally drinking", "generally drink", "am generally drinking", "had generally drunk"], ans: 1, univ: "関東学院大", ref: "001" },
+        { id: "0002", q: "Water (    ) at a temperature of 100 degrees centigrade.", opts: ["is boiling", "was boiling", "use to boil", "boils"], ans: 3, univ: "上智大", ref: "001" },
+        { id: "0003", q: "On my way to school each day, I generally (    ) many dogs and cats.", opts: ["were seeing", "see", "am seeing", "was seen"], ans: 1, univ: "明治大", ref: "001" },
+        { id: "0004", q: "Many American high-school students do not know that the Civil War (    ) between 1861 and 1865.", opts: ["takes place", "had taken place", "took place", "have taken place"], ans: 2, univ: "亜細亜大", ref: "002" },
+        { id: "0005", q: "Well, she (    ) a book when I saw her a while ago.", opts: ["is reading", "has been reading", "may be reading", "was reading"], ans: 3, univ: "センター試験", ref: "004" },
+        { id: "0006", q: "I (    ) dinner when the telephone rang.", opts: ["was made", "have made", "have been making", "was making"], ans: 3, univ: "千葉商大", ref: "004" },
+        { id: "0007", q: "Do you have any idea what she (    ) when I call her tomorrow?", opts: ["had done", "does", "was doing", "will be doing"], ans: 3, univ: "聖心女子大", ref: "005" },
+        { id: "0008", q: "(    ) at a higher temperature than water?", opts: ["Is milk boiling", "Does milk boil", "Was milk boiling", "Has milk boiled"], ans: 1, univ: "江戸川大", ref: "001" },
+        { id: "0009", q: "The royal wedding (    ) by millions simultaneously on TV.", opts: ["is seen", "will be seen", "was seen", "might be seen"], ans: 2, univ: "聖心女子大", ref: "002" },
+        { id: "0010", q: "Mahatma Gandhi (    ) in 1869.", opts: ["was born", "is born", "has been born", "had been born"], ans: 0, univ: "上智大", ref: "002" },
+        { id: "0101", q: "If you like, I (    ) teach you to play chess.", opts: ["try to", "start to", "will", "begin"], ans: 2, univ: "桜美林大", ref: "052" },
+        { id: "0102", q: "The train will be leaving in five minutes so you (    ) better hurry up.", opts: ["had", "should", "might", "could"], ans: 0, univ: "東海大", ref: "056" },
+        { id: "0103", q: "You had better (    ) your hair cut.", opts: ["to get", "had", "to have", "have"], ans: 3, univ: "センター試験", ref: "056" },
+        { id: "0104", q: "Life here is much easier than it (    ) to be.", opts: ["could", "used", "had", "were"], ans: 1, univ: "千葉商科大", ref: "058" },
+        { id: "0105", q: "When I was in Salem, I (    ) often play tennis with John.", opts: ["might", "would", "ought to", "should"], ans: 1, univ: "東京国際大", ref: "059" },
+        { id: "0106", q: "(    ) say anything to him.", opts: ["I rather didn't", "I'd rather not to", "I hadn't rather", "I'd rather not"], ans: 3, univ: "玉川大", ref: "055" },
+        { id: "0107", q: "You (    ) eat too much.", opts: ["had better not", "had not better to", "had not better", "had better not to"], ans: 0, univ: "流通経済大", ref: "057" },
+        { id: "0108", q: "We (    ) attend the meeting.", opts: ["had not better to", "had no better", "not had better", "had better not"], ans: 3, univ: "東京家政大", ref: "057" },
+        { id: "0109", q: "These days students don't talk about their teachers, as we (    ) to when we were students.", opts: ["used", "accustomed", "ought", "were"], ans: 0, univ: "京都教育大", ref: "058" },
+        { id: "0110", q: "The playground is full of puddles. It (    ) last night.", opts: ["must rain", "must have rained", "cannot have rained", "cannot rain"], ans: 1, univ: "法政大", ref: "060" },
+        { id: "0251", q: "“Would you like to come to my party?” “I'd love (    ), but I'm afraid I can't.”", opts: ["do", "to", "with", "in"], ans: 1, univ: "関西外大", ref: "119" },
+        { id: "0252", q: "The boy opened the window, although his mother told him (    ).", opts: ["not to", "to not", "not do it", "don't do"], ans: 0, univ: "センター試験", ref: "119" },
+        { id: "0253", q: "You must not get excited about offers that sound (    ) to be true.", opts: ["too good", "advantageous", "so promising", "very strange"], ans: 0, univ: "早稲田大", ref: "120" },
+        { id: "0254", q: "The fence wasn't (    ) keep the wolves out.", opts: ["higher than to", "high enough to", "so high as", "so high that can"], ans: 1, univ: "独協大", ref: "121" },
+        { id: "0255", q: "The wall wasn't (    ) dogs out.", opts: ["higher than to keep", "high enough to keep", "so high as keep", "so high that can keep"], ans: 1, univ: "関西外大", ref: "121" },
+        { id: "0256", q: "I am not so foolish (    ) every word he says.", opts: ["as believing", "that believe", "as to believe", "believing"], ans: 2, univ: "日本大", ref: "123" },
+        { id: "0257", q: "I am not so stupid as (    ) its great beauty.", opts: ["to deny", "deny", "denying", "to denying"], ans: 0, univ: "龍谷大", ref: "123" },
+        { id: "0258", q: "A new idiom dictionary was purchased (    ) help the students.", opts: ["so it", "such as", "so long as", "so as to"], ans: 3, univ: "慶應義塾大", ref: "124" },
+        { id: "0259", q: "I want you to meet him (    ) hear his opinion.", opts: ["in order to", "therefore", "thus", "in addition"], ans: 0, univ: "拓殖大", ref: "124" },
+        { id: "0260", q: "I spoke to him kindly (    ) him.", opts: ["so as not to frighten", "to not frighten", "in order to not frightening", "for not to frighten"], ans: 0, univ: "東海大", ref: "125" },
+        { id: "0491", q: "Don't you think (    ) best to say nothing about the problem?", opts: ["this", "it", "the", "that"], ans: 1, univ: "広島修道大", ref: "235" },
+        { id: "0492", q: "Her English is as good as (    ).", opts: ["he's", "him", "he", "his"], ans: 3, univ: "京都産業大", ref: "237" },
+        { id: "0493", q: "My jacket is not the same as (    ).", opts: ["you", "your", "yours", "that of you"], ans: 2, univ: "東京理科大", ref: "237" },
+        { id: "0494", q: "I owe it (    ) my doctor that I am still alive.", opts: ["by", "to", "of", "for"], ans: 1, univ: "京都産業大", ref: "236" },
+        { id: "0495", q: "I (    ) it entirely to you that I have succeeded thus far.", opts: ["thank", "owe", "indebt", "take"], ans: 1, univ: "福岡大", ref: "236" },
+        { id: "0496", q: "(    ) is always complaining about her husband.", opts: ["That of your sister", "That your sister", "Your that sister", "That sister of yours"], ans: 3, univ: "同志社大", ref: "238" },
+        { id: "0497", q: "Jane lent me (    ) last week.", opts: ["this book of hers", "a book of her", "this book of her", "a her book"], ans: 0, univ: "日本工大", ref: "238" },
+        { id: "0498", q: "We searched for the two girls everywhere, but (    ) was found.", opts: ["none", "either", "neither", "both"], ans: 2, univ: "長崎総合科学大", ref: "239" },
+        { id: "0499", q: "(    ) of the three boys got a prize.", opts: ["Almost", "Each", "Every", "Both"], ans: 1, univ: "日本工大", ref: "244" },
+        { id: "0500", q: "There are a dozen in the group and (    ) has his own interest.", opts: ["every", "all", "no", "each"], ans: 3, univ: "大阪産業大", ref: "244" }
+    ];
+
+    let startIdx = 0;
+    let currentIdx = 0;
+    let correctCount = 0;
+    const questionsPerSet = 10;
+    let isProcessing = false;
+
+    function changeSet() {
+        startIdx = parseInt(document.getElementById('set-range').value);
+        currentIdx = startIdx;
+        correctCount = 0;
+        initBattle();
+    }
+
+    function initBattle() {
+        if (!quizData || quizData.length <= currentIdx) return;
+        isProcessing = false;
+        
+        if (currentIdx >= startIdx + questionsPerSet) {
+            const rank = correctCount === 10 ? "happy_maker級！" : correctCount >= 7 ? "高校１年級！" : "最下級！";
+            document.getElementById('q-header').innerText = "=== 最終結果発表 ===";
+            document.getElementById('q-text').innerHTML = `今回の正解数は…<br><br><span style="font-size:2.8rem; color:#ffff00;">${correctCount} / ${questionsPerSet}</span><br><br>称号：${rank}`;
+            document.getElementById('answer-area').innerHTML = '';
+            return;
+        }
+
+        const d = quizData[currentIdx];
+        document.getElementById('limit-info').innerText = `【進捗：${currentIdx - startIdx + 1} / 10】`;
+        document.getElementById('q-header').innerText = `No.${d.id} の 大学があらわれた！`;
+        document.getElementById('q-header').style.color = "#ffd700";
+        document.getElementById('q-text').innerText = d.q;
+        document.getElementById('univ-name').innerText = `〈${d.univ}〉`;
+        
+        const area = document.getElementById('answer-area');
+        area.innerHTML = '';
+        d.opts.forEach((opt, i) => {
+            const btn = document.createElement('button');
+            btn.className = 'answer-btn';
+            btn.innerHTML = `${['①','②','③','④'][i]} ${opt}`;
+            btn.onclick = () => checkAnswer(i);
+            area.appendChild(btn);
+        });
+    }
+
+    function checkAnswer(idx) {
+        if (isProcessing) return;
+        isProcessing = true;
+        const correct = quizData[currentIdx].ans;
+        if (idx === correct) {
+            correctCount++;
+            document.getElementById('q-header').innerText = "★ 正解 ★";
+            document.getElementById('q-header').style.color = "#ffff00";
+            document.getElementById('q-text').innerText = "かいしんのいちげき！ 敵にダメージを与えた！";
+            document.getElementById('game-screen').classList.add('flash-effect');
+            setTimeout(() => {
+                document.getElementById('game-screen').classList.remove('flash-effect');
+                currentIdx++;
+                initBattle();
+            }, 800); 
+        } else {
+            document.getElementById('q-header').innerText = "× 不正解 ×";
+            document.getElementById('q-header').style.color = "#ff0000";
+            document.getElementById('q-text').innerText = `痛恨の一撃！ 正解は「${['①','②','③','④'][correct]}」だった！`;
+            setTimeout(() => {
+                currentIdx++;
+                initBattle();
+            }, 1200); 
+        }
+    }
+
+    function cmdAction(type) {
+        const d = quizData[currentIdx];
+        if(!d) return;
+        if(type === 'ぼうぎょ') alert(`Point ${d.ref} を見ろ！`);
+        else if(type === 'パルプンテ') alert("マウスを交代せよ！");
+        else alert(`${type}を選んだが何も起きなかった！`);
+    }
+
+    initBattle();
+</script>
+</body>
+</html>
